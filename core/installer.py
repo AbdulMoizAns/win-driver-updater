@@ -121,7 +121,8 @@ class DriverInstaller:
     def update_from_url(
         url: str,
         staging_dir: str,
-        log_callback: Optional[Callable[[str], None]] = None
+        log_callback: Optional[Callable[[str], None]] = None,
+        progress_callback: Optional[Callable[[int, int], None]] = None
     ) -> Tuple[bool, str]:
         """
         End-to-end pipeline: download -> extract -> find inf -> pnputil install.
@@ -132,7 +133,9 @@ class DriverInstaller:
             logger.info(msg)
 
         log(f"Downloading driver from: {url}")
-        ok, cab_file = DriverInstaller.download_driver(url, staging_dir)
+        ok, cab_file = DriverInstaller.download_driver(
+            url, staging_dir, progress_callback=progress_callback
+        )
         if not ok:
             return False, f"Download error: {cab_file}"
 

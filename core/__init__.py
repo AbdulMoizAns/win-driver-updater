@@ -6,6 +6,10 @@ from .scanner import DriverScanner, DeviceInfo
 from .fetcher import DriverFetcher, DriverUpdateCandidate
 from .backup import DriverBackupManager
 from .installer import DriverInstaller
+from .safety import SafetyManager
+from .reporter import ReportManager, OperationLogger
+from .scheduler import SchedulerManager
+from .config import ConfigManager
 
 __all__ = [
     "DriverScanner",
@@ -14,4 +18,9 @@ __all__ = [
     "DriverUpdateCandidate",
     "DriverBackupManager",
     "DriverInstaller",
+    "SafetyManager",
+    "ReportManager",
+    "OperationLogger",
+    "SchedulerManager",
+    "ConfigManager",
 ]

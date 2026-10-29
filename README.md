@@ -25,6 +25,7 @@
 - [Key Features](#-key-features)
 - [How It Works (Architecture)](#-how-it-works-architecture)
 - [Installation & Quickstart](#-installation--quickstart)
+- [Compiling Standalone EXE](#-compiling-standalone-exe)
 - [CLI Command Reference](#-cli-command-reference)
 - [Safety & Rollback Protection](#-safety--rollback-protection)
 - [Frequently Asked Questions (FAQ)](#-frequently-asked-questions-faq)
@@ -41,7 +42,7 @@ Most commercial driver updaters (e.g., Driver Booster, Driver Easy) are bloated,
 1. **100% Open-Source & Transparent**: Every line of Python code is inspectable. No telemetry, no background ads, no paywalls.
 2. **Strict WHQL Signature Enforcement**: Sources official `.cab` packages directly from the **Microsoft Update Catalog** (`catalog.update.microsoft.com`) and **Windows Update Agent (WUA)**.
 3. **Native Windows Integration**: Utilizes Windows native tools (`pnputil.exe`, `CIM/WMI`, `expand.exe`) without requiring bloated third-party background services.
-4. **Safety First**: Full driver export and system restore point integration before any installation.
+4. **Safety First**: Full driver export, system restore points, rollback checkpoints, and pre-update health checks.
 
 ---
 
@@ -51,10 +52,14 @@ Most commercial driver updaters (e.g., Driver Booster, Driver Easy) are bloated,
 | :--- | :--- |
 | 🔍 **Hardware & Driver Scanner** | Enumerates all physical and virtual devices, extracts exact **Hardware IDs** (`PCI\VEN_xxxx&DEV_xxxx`, `USB\VID_xxxx&PID_xxxx`), driver versions, release dates, and flags problem devices (Code 28 missing drivers, Code 10 failures). |
 | 🌐 **Microsoft Update Catalog Query** | Connects directly to Microsoft's cloud catalog via HTTPS to retrieve authentic OEM drivers (Intel, Realtek, NVIDIA, AMD, Lenovo, Dell, HP). |
-| 🛡️ **1-Click OEM Driver Backup** | Exports all third-party drivers (`pnputil /export-driver * <dir>`) into `.inf`, `.sys`, and `.cat` files for zero-risk recovery. |
-| ⚡ **Automated Extraction & Deployment** | Downloads `.cab` archives, extracts them using native `expand.exe`, and stages them into the Windows Driver Store via `pnputil /add-driver ... /install`. |
-| 🎨 **Modern Dark Mode Desktop GUI** | Built with native Python `tkinter` & `ttk`. Features real-time category filtering (Network, Display, Audio, Bluetooth), live search, and threaded non-blocking progress indicators. |
-| 💻 **Automated CLI Mode** | Run audits, backups, and online update checks directly from PowerShell or Command Prompt. |
+| 🏥 **System Health Check** | Analyzes disk space, restore point status, and pending Windows reboots before modifying any drivers. |
+| 📊 **HTML & JSON Report Generation** | Generates beautiful, styled HTML audit reports of all hardware and opens them in your default browser with one click. |
+| 🔄 **Granular Rollback Manager** | Checkpoint system that saves previous driver states and allows rolling back individual devices to their exact prior version. |
+| ⏰ **Automated Task Scheduler** | Direct integration with Windows Task Scheduler (`schtasks.exe`) to run daily or weekly scans in the background. |
+| 🚫 **Driver Exclusion / Ignore List** | Easily exclude sensitive or customized drivers from updates with persistent configuration. |
+| ⬇️ **Real-Time Download Tracking** | Displays live download speeds, percentage (0-100%), and megabytes transferred (`18.4 MB / 42.0 MB`). |
+| 🎨 **High-DPI Razor-Sharp Dark GUI** | Supports Windows Per-Monitor V2 High-DPI scaling (125%, 150%, 200%) with custom taskbar icon integration. |
+| 💻 **Automated CLI Mode** | Run audits, health checks, backups, and online update checks directly from PowerShell or Command Prompt. |
 
 ---
 
@@ -76,12 +81,12 @@ Most commercial driver updaters (e.g., Driver Booster, Driver Easy) are bloated,
      +----------------------------------+----------------------------------+
      |                                  |                                  |
      v                                  v                                  v
-[ Device Scanner ]              [ Driver Fetcher ]            [ Backup & Install ]
- (core/scanner.py)              (core/fetcher.py)            (core/backup & install)
+[ Device Scanner ]              [ Driver Fetcher ]            [ Safety & Reports ]
+ (core/scanner.py)              (core/fetcher.py)              (core/safety.py)
      |                                  |                                  |
-     +---> pnputil.exe                  +---> MS Update Catalog            +---> pnputil export/install
-     +---> CIM/WMI Win32_PnPEntity      +---> WUA COM API                  +---> expand.exe
-     +---> Hardware IDs & Versions      +---> WHQL Signed CABs             +---> Restore Points
+     +---> pnputil.exe                  +---> MS Update Catalog            +---> Health Check
+     +---> CIM/WMI Win32_PnPEntity      +---> WUA COM API                  +---> Rollback Points
+     +---> Hardware IDs & Versions      +---> WHQL Signed CABs             +---> HTML Reports
 ```
 
 ---
@@ -113,36 +118,47 @@ py -3 main.py
 
 ---
 
+## 📦 Compiling Standalone EXE
+
+You can generate a standalone portable `.exe` that runs on **any Windows PC without needing Python installed**:
+
+1. Double-click **`build_exe.bat`**.
+2. PyInstaller will automatically compile all code, assets, and icons into a single executable:
+   ```
+   dist\WindowsDriverUpdater.exe
+   ```
+3. Copy `WindowsDriverUpdater.exe` to a USB drive or distribute it anywhere!
+
+---
+
 ## ⌨️ CLI Command Reference
 
 The application can also be run entirely from the command line without opening the GUI:
 
-### 1. Full Hardware & Driver Scan
-Scans every device on the system and groups them by category:
 ```powershell
+# Full Hardware & Driver Scan
 python main.py --scan
-```
-*Example Output:*
-```text
-📁 [Net] (6 devices)
-  ✅ Intel(R) Dual Band Wireless-AC 7265
-     Driver: 19.51.50.2 (11/04/2023) | Provider: Intel
-     Hardware ID: PCI\VEN_8086&DEV_095B&SUBSYS_52108086
-  ✅ Intel(R) Ethernet Connection I218-LM
-     Driver: 12.19.2.65 (06/17/2025) | Provider: Intel
-     Hardware ID: PCI\VEN_8086&DEV_15A2
-```
 
-### 2. Check Online Driver Updates
-Queries Microsoft Update Catalog for critical hardware (Network, Display, Audio):
-```powershell
+# Run Pre-Installation Health Check
+python main.py --health-check
+
+# Check Online Driver Updates for Network & Display
 python main.py --check-updates
-```
 
-### 3. Backup All Installed Drivers
-Creates a complete standalone backup folder containing all 3rd-party `.inf`, `.sys`, and `.cat` driver packages:
-```powershell
+# Export All Drivers to Backup Folder
 python main.py --backup "C:\MyDriverBackups"
+
+# Generate Scan Report (HTML or JSON)
+python main.py --report html
+
+# List Available Rollback Points
+python main.py --list-rollbacks
+
+# Schedule Daily Background Scan at 09:00 AM
+python main.py --schedule-daily 09:00
+
+# List Scheduled Tasks
+python main.py --list-tasks
 ```
 
 ---
@@ -152,12 +168,10 @@ python main.py --backup "C:\MyDriverBackups"
 Modifying drivers carries inherent risks if done improperly. This project incorporates multiple layers of safety:
 
 1. **WHQL Signature Verification**: Only drivers with genuine digital signatures from Microsoft Windows Hardware Compatibility Publisher are installed.
-2. **Driver Store Isolation**: Installs drivers via `pnputil.exe`, ensuring Windows stages and verifies driver catalog hashes before loading them into kernel mode.
-3. **Pre-Update Export**: You can export your current working drivers with one click, allowing offline re-installation via:
-   ```powershell
-   pnputil /add-driver "C:\MyDriverBackups\*.inf" /subdirs /install
-   ```
-4. **Windows Restore Point**: Integrates with PowerShell `Checkpoint-Computer` to create a `DEVICE_DRIVER_INSTALL` restore point before updating.
+2. **Pre-Update Health Check**: Verifies free disk space and checks if a reboot is pending before altering system files.
+3. **Rollback Checkpoints**: Creates dedicated rollback checkpoints with metadata before modifying any device.
+4. **Driver Store Isolation**: Installs drivers via `pnputil.exe`, ensuring Windows stages and verifies driver catalog hashes before loading them into kernel mode.
+5. **Windows Restore Point**: Integrates with PowerShell `Checkpoint-Computer` to create a `DEVICE_DRIVER_INSTALL` restore point before updating.
 
 ---
 
@@ -171,6 +185,9 @@ Modifying drivers carries inherent risks if done improperly. This project incorp
 
 #### Q: What is a Code 28 error?
 > **A**: Code 28 in Windows Device Manager means the driver for that piece of hardware is missing. The app's scanner specifically detects these devices and displays their exact Vendor and Device IDs so matching drivers can be fetched.
+
+#### Q: How do I exclude a driver from updating?
+> **A**: In the GUI, simply right-click any device in the list and select **"🚫 Toggle Ignore / Exclude"** (or double-click to view device properties and click Ignore).
 
 ---
 
